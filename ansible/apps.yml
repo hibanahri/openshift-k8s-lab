@@ -1,0 +1,12 @@
+- name: Deployer nginx et la supervision
+  hosts: control_plane
+  become: true
+  tasks:
+    - name: Appliquer les manifestes
+      ansible.builtin.command: /usr/local/bin/k3s kubectl apply -f {{ playbook_dir }}/{{ item }}
+      loop: [web.yaml, monitoring.yaml]
+      register: r
+      changed_when: "'created' in r.stdout or 'configured' in r.stdout"
+    - name: Attendre que nginx soit pret
+      ansible.builtin.command: /usr/local/bin/k3s kubectl rollout status deployment/web --timeout=180s
+      changed_when: false

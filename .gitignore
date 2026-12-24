@@ -1,0 +1,5 @@
+*.tfstate*
+.terraform/
+inventory.ini
+*.pem
+id_*

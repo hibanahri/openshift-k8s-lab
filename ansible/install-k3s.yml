@@ -1,0 +1,67 @@
+- name: Installer le serveur k3s
+  hosts: control_plane
+  become: true
+  tasks:
+    - name: Adresse du pod sur lo
+      ansible.builtin.command: ip addr replace {{ pod_ip }}/32 dev lo
+      changed_when: false
+    - name: Dossier de configuration
+      ansible.builtin.file:
+        path: /etc/rancher/k3s
+        state: directory
+    - name: Configuration du serveur
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/config.yaml
+        mode: "0600"
+        content: |
+          node-external-ip: {{ pod_ip }}
+          tls-san:
+            - {{ pod_ip }}
+          flannel-backend: wireguard-native
+          flannel-external-ip: true
+      register: conf
+    - name: Installer k3s
+      ansible.builtin.shell: curl -sfL https://get.k3s.io | sh -s - server
+      args:
+        creates: /usr/local/bin/k3s
+    - name: Redemarrer si la configuration change
+      ansible.builtin.systemd:
+        name: k3s
+        state: restarted
+      when: conf.changed
+    - name: Lire le token
+      ansible.builtin.slurp:
+        src: /var/lib/rancher/k3s/server/node-token
+      register: k3s_token
+      no_log: true
+
+- name: Ajouter le worker
+  hosts: workers
+  become: true
+  tasks:
+    - name: Adresse du pod sur lo
+      ansible.builtin.command: ip addr replace {{ pod_ip }}/32 dev lo
+      changed_when: false
+    - name: Dossier de configuration
+      ansible.builtin.file:
+        path: /etc/rancher/k3s
+        state: directory
+    - name: Configuration de l'agent
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/config.yaml
+        mode: "0600"
+        content: |
+          server: https://{{ hostvars['k8s-control-plane'].pod_ip }}:6443
+          token: {{ hostvars['k8s-control-plane'].k3s_token.content | b64decode | trim }}
+          node-external-ip: {{ pod_ip }}
+      register: conf
+      no_log: true
+    - name: Installer l'agent k3s
+      ansible.builtin.shell: curl -sfL https://get.k3s.io | sh -s - agent
+      args:
+        creates: /usr/local/bin/k3s
+    - name: Redemarrer si la configuration change
+      ansible.builtin.systemd:
+        name: k3s-agent
+        state: restarted
+      when: conf.changed
