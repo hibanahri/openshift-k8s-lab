@@ -73,3 +73,9 @@ Ouvrir http://localhost:3000 (utilisateur `admin`).
 - Le démarrage des VM est manuel (restriction du Sandbox).
 - La préparation initiale des VM est manuelle.
 - Environnement de démonstration, non destiné à la production.
+
+## Mise à l'échelle automatique (HPA)
+
+Entre 2 et 5 pods Nginx, avec une cible CPU de 50 %. Testé avec une charge CPU simulée : passage de 2 à 5 pods.
+
+![HPA](captures/hpa.png)
